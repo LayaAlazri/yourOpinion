@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>404 Feedback</title>
+
+  <!-- IBM Plex Sans Arabic -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --neon: #00FF88;
+      --deep: #0B3D2E;
+      --tech: #0A0F0D;
+      --accent: #C6FF00;
+      --gray: #BFCBC6;
+
+      --card: rgba(11,61,46,.28);
+      --stroke: rgba(0,255,136,.22);
+      --shadow: 0 24px 80px rgba(0,0,0,.55);
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family: "IBM Plex Sans Arabic", system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      color:#E9FFF6;
+      background: var(--tech);
+      display:grid;
+      place-items:center;
+      overflow:hidden;
+    }
+
+    /* Metaballs-ish background */
+    .bg{
+      position:fixed;
+      inset:-20%;
+      pointer-events:none;
+      opacity:.92;
+      z-index:0;
+    }
+
+    .wrap{
+      width:min(860px, 92vw);
+      padding:18px;
+      position:relative;
+      z-index:2;
+    }
+
+    .topbar{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      margin-bottom:12px;
+      opacity:.95;
+    }
+    .logo{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      font-weight:700;
+      letter-spacing:.5px;
+      color: var(--neon);
+    }
+    .tag{
+      font-size:13px;
+      color: rgba(191,203,198,.9);
+      border: 1px solid rgba(191,203,198,.20);
+      padding: 6px 10px;
+      border-radius:999px;
+      background: rgba(10,15,13,.25);
+      backdrop-filter: blur(8px);
+      white-space:nowrap;
+    }
+
+    .card{
+      position:relative; /* IMPORTANT: bounds for runaway button */
+      border-radius: 22px;
+      padding: 26px 22px;
+      background: linear-gradient(180deg, rgba(11,61,46,.35), rgba(10,15,13,.55));
+      border: 1px solid var(--stroke);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      backdrop-filter: blur(10px);
+    }
+    .card::before{
+      content:"";
+      position:absolute; inset:0;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(0,255,136,.18), transparent 42%),
+        radial-gradient(circle at 85% 70%, rgba(198,255,0,.12), transparent 45%),
+        radial-gradient(circle at 55% 40%, rgba(0,255,136,.10), transparent 55%);
+      opacity:.85;
+      pointer-events:none;
+    }
+
+    .screen{ display:none; position:relative; z-index:1; }
+    .screen.active{ display:block; }
+
+    h1{
+      margin:0 0 10px;
+      font-size: clamp(22px, 4vw, 34px);
+      line-height:1.15;
+    }
+    p{
+      margin:0 0 18px;
+      color: rgba(191,203,198,.9);
+      line-height:1.7;
+      font-size: 15.5px;
+    }
+
+    .big404{
+      position:absolute;
+      left:18px; top:14px;
+      font-weight:800;
+      font-size:18px;
+      color: rgba(0,255,136,.85);
+      letter-spacing:1px;
+      filter: drop-shadow(0 0 12px rgba(0,255,136,.22));
+      opacity:.95;
+      z-index:2;
+      pointer-events:none;
+    }
+
+    .row{
+      display:flex;
+      gap:12px;
+      align-items:center;
+      flex-wrap:wrap;
+      margin-top:10px;
+    }
+
+    button{
+      border:0;
+      padding: 12px 18px;
+      border-radius: 999px;
+      font-size:16px;
+      cursor:pointer;
+      transition: transform .08s ease, filter .18s ease, box-shadow .18s ease;
+      user-select:none;
+      -webkit-tap-highlight-color: transparent;
+      font-family: inherit;
+      position: relative;
+      z-index: 3;
+    }
+
+    .yes{
+      background: linear-gradient(180deg, rgba(0,255,136,1), rgba(0,255,136,.75));
+      color:#052015;
+      font-weight:800;
+      box-shadow: 0 12px 28px rgba(0,255,136,.18);
+      border: 1px solid rgba(0,255,136,.35);
+    }
+    .yes:hover{ filter: brightness(1.03); }
+    .yes:active{ transform: scale(.98); }
+
+    /* "No" starts NORMAL in the flow (next to Yes) */
+    .no{
+      background: rgba(10,15,13,.55);
+      color: rgba(233,255,246,.92);
+      border: 1px solid rgba(191,203,198,.22);
+      box-shadow: 0 12px 34px rgba(0,0,0,.35);
+    }
+    .no:hover{ filter: brightness(1.03); }
+    .no:active{ transform: scale(.98); }
+
+    /* When armed, it becomes absolute and runs within .card */
+    .no.armed{
+      position:absolute;
+      left: var(--x, 0px);
+      top:  var(--y, 0px);
+      z-index: 4;
+    }
+
+    .hint{
+      margin-top: 14px;
+      font-size: 13px;
+      color: rgba(191,203,198,.72);
+    }
+
+    .progress{
+      display:flex;
+      gap:8px;
+      margin-top:12px;
+      align-items:center;
+    }
+    .dot{
+      width:9px;height:9px;border-radius:999px;
+      background: rgba(191,203,198,.25);
+      border: 1px solid rgba(191,203,198,.18);
+    }
+    .dot.on{
+      background: rgba(0,255,136,.9);
+      border-color: rgba(0,255,136,.35);
+      box-shadow: 0 0 16px rgba(0,255,136,.18);
+    }
+
+    .pill{
+      display:inline-flex;
+      align-items:center;
+      gap:10px;
+      padding: 10px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(0,255,136,.22);
+      background: rgba(11,61,46,.22);
+      color: rgba(233,255,246,.95);
+      width: fit-content;
+    }
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .footerTiny{
+      margin-top: 18px;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:10px;
+      color: rgba(191,203,198,.65);
+      font-size: 12.5px;
+      border-top: 1px solid rgba(191,203,198,.12);
+      padding-top: 12px;
+    }
+
+    .kbd{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: rgba(233,255,246,.85);
+      background: rgba(10,15,13,.35);
+      border: 1px solid rgba(191,203,198,.18);
+      padding: 4px 8px;
+      border-radius: 10px;
+    }
+
+    @media (max-width:520px){
+      button{ width: 100%; }
+      .row{ flex-direction:column; align-items:stretch; }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Background -->
+  <svg class="bg" viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <filter id="goo">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="18" result="blur"/>
+        <feColorMatrix in="blur" mode="matrix"
+          values="
+            1 0 0 0 0
+            0 1 0 0 0
+            0 0 1 0 0
+            0 0 0 24 -10" result="goo"/>
+        <feComposite in="SourceGraphic" in2="goo" operator="atop"/>
+      </filter>
+
+      <linearGradient id="bgGrad" x1="0" x2="1" y1="0" y2="1">
+        <stop offset="0" stop-color="#0B3D2E"/>
+        <stop offset="0.55" stop-color="#0A0F0D"/>
+        <stop offset="1" stop-color="#0B3D2E"/>
+      </linearGradient>
+
+      <radialGradient id="gNeon" cx="50%" cy="50%" r="60%">
+        <stop offset="0" stop-color="#00FF88" stop-opacity="0.95"/>
+        <stop offset="1" stop-color="#00FF88" stop-opacity="0.08"/>
+      </radialGradient>
+
+      <radialGradient id="gLime" cx="50%" cy="50%" r="60%">
+        <stop offset="0" stop-color="#C6FF00" stop-opacity="0.55"/>
+        <stop offset="1" stop-color="#C6FF00" stop-opacity="0.06"/>
+      </radialGradient>
+    </defs>
+
+    <rect width="1200" height="800" fill="url(#bgGrad)"/>
+
+    <g filter="url(#goo)" opacity="0.95">
+      <circle cx="220" cy="220" r="130" fill="url(#gNeon)"/>
+      <circle cx="350" cy="280" r="110" fill="url(#gNeon)"/>
+      <circle cx="980" cy="210" r="150" fill="url(#gLime)"/>
+      <circle cx="880" cy="320" r="115" fill="url(#gNeon)"/>
+      <circle cx="320" cy="650" r="165" fill="url(#gLime)"/>
+      <circle cx="520" cy="610" r="120" fill="url(#gNeon)"/>
+      <circle cx="980" cy="650" r="160" fill="url(#gNeon)"/>
+    </g>
+
+    <g opacity="0.10" stroke="#00FF88" stroke-width="2" fill="none">
+      <path d="M-50,140 C220,40 260,260 520,170 C760,85 780,330 1120,220 C1280,170 1320,210 1320,210" />
+      <path d="M-80,320 C180,250 340,420 560,330 C760,260 780,520 1100,410 C1280,340 1320,370 1320,370" />
+      <path d="M-60,520 C240,420 320,680 580,560 C820,450 860,720 1160,590 C1300,530 1330,560 1330,560" />
+    </g>
+  </svg>
+
+  <div class="wrap">
+    <div class="topbar">
+      <div class="logo">404 <span style="color:rgba(191,203,198,.85);font-weight:600;">Not Found</span></div>
+      <div class="tag">ختمت بوثات التخصصات؟ خلّنا نختم التجربة و نشوف رأيكم</div>
+    </div>
+
+    <div class="card" id="card">
+      <div class="big404">404</div>
+
+      <!-- Screen 1 -->
+      <section class="screen active" id="s1">
+        <h1>سؤال سريع قبل ما تمشوا…</h1>
+        <p>استمتعتوا بالمحتوى؟</p>
+        
+
+        <!-- IMPORTANT: No starts in the normal row next to Yes -->
+        <div class="row" id="row1">
+          <button class="yes" id="yes1">نعم ✅</button>
+          <button class="no" id="no1">لا ❌</button>
+        </div>
+
+        <div class="progress" aria-hidden="true">
+          <span class="dot on"></span><span class="dot"></span><span class="dot"></span>
+        </div>
+
+        <div class="hint">خلي اختيارك صادق ترانا ما بنزعل</div>
+
+        <div class="footerTiny">
+          <span>CS Group</span>
+          <span class="kbd">404</span>
+        </div>
+      </section>
+
+      <!-- Screen 2 -->
+      <section class="screen" id="s2">
+        <h1>بس عشان نتطمن... 😌</h1>
+        <p>متأكد من إختيارك؟</p>
+
+        <div class="row" id="row2">
+          <button class="yes" id="yes2">أكيد ✅</button>
+          <button class="no" id="no2">لا ❌</button>
+        </div>
+
+        <div class="progress" aria-hidden="true">
+          <span class="dot on"></span><span class="dot on"></span><span class="dot"></span>
+        </div>
+
+        <div class="hint">حتى زر "لا" متأكد من اختيارك</div>
+
+        <div class="footerTiny">
+          <span>404 Experience</span>
+          <span class="kbd">metaballs</span>
+        </div>
+      </section>
+
+      <!-- Screen 3 -->
+      <section class="screen" id="s3">
+        <h1>شكراً! 🌟</h1>
+        <p>تم استلام رأيكم. نشوفكم في فعاليات أقوى بإذن الله.</p>
+
+        <div class="grid">
+          <div class="pill">✅ Feedback received</div>
+          <div class="pill">🏁 Completed all booths</div>
+          <div class="pill">💚 200 OK — You’re awesome</div>
+        </div>
+
+        <div class="row" style="margin-top:18px;">
+          <button class="yes" id="restart">Back to home</button>
+        </div>
+
+        <div class="progress" aria-hidden="true">
+          <span class="dot on"></span><span class="dot on"></span><span class="dot on"></span>
+        </div>
+
+        <div class="footerTiny">
+          <span>404 Not Found</span>
+          <span class="kbd">200 OK</span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const card = document.getElementById('card');
+
+    const s1 = document.getElementById('s1');
+    const s2 = document.getElementById('s2');
+    const s3 = document.getElementById('s3');
+
+    const yes1 = document.getElementById('yes1');
+    const no1  = document.getElementById('no1');
+
+    const yes2 = document.getElementById('yes2');
+    const no2  = document.getElementById('no2');
+
+    const restart = document.getElementById('restart');
+
+    function show(screen){
+      [s1,s2,s3].forEach(x => x.classList.remove('active'));
+      screen.classList.add('active');
+      // ensure runaway is armed only for visible screen
+      armForActiveScreen();
+    }
+
+    yes1.addEventListener('click', () => show(s2));
+    yes2.addEventListener('click', () => show(s3));
+    restart.addEventListener('click', () => {
+      resetNoButtons();
+      show(s1);
+    });
+
+    // ---- Runaway logic (bounded INSIDE .card) ----
+    function clamp(v, min, max){ return Math.max(min, Math.min(max, v)); }
+
+    function placeAbsoluteOverOriginal(btn){
+      // Convert from normal flow position to absolute position inside card at same spot.
+      const cardRect = card.getBoundingClientRect();
+      const btnRect  = btn.getBoundingClientRect();
+
+      const x = btnRect.left - cardRect.left;
+      const y = btnRect.top  - cardRect.top;
+
+      btn.classList.add('armed');
+      btn.style.setProperty('--x', `${x}px`);
+      btn.style.setProperty('--y', `${y}px`);
+    }
+
+    function randomPosInsideCard(btn){
+      const rect = card.getBoundingClientRect();
+      const padding = 16;
+      const topSafe = 86;  // keep away from titles
+      const bottomSafe = 16;
+
+      const w = btn.offsetWidth;
+      const h = btn.offsetHeight;
+
+      const minX = padding;
+      const maxX = rect.width - w - padding;
+
+      const minY = topSafe;
+      const maxY = rect.height - h - bottomSafe;
+
+      const x = Math.random() * (maxX - minX) + minX;
+      const y = Math.random() * (maxY - minY) + minY;
+
+      btn.style.setProperty('--x', `${x}px`);
+      btn.style.setProperty('--y', `${y}px`);
+      btn.style.transform = `rotate(${(Math.random()*10 - 5).toFixed(1)}deg)`;
+    }
+
+    function armRunaway(btn){
+  btn.dataset.armed = "false";
+
+  // clone to remove old listeners
+  const clone = btn.cloneNode(true);
+  btn.parentNode.replaceChild(clone, btn);
+  btn = clone;
+
+  function armIfNeeded(){
+    const screen = btn.closest('.screen');
+    if (!screen || !screen.classList.contains('active')) return false;
+
+    if (btn.dataset.armed === "true") return true;
+
+    // switch to absolute but keep EXACT same spot
+    placeAbsoluteOverOriginal(btn);
+    btn.dataset.armed = "true";
+    return true;
+  }
+
+  function runAway(e){
+    if (e) e.preventDefault();
+    if (!armIfNeeded()) return;
+    randomPosInsideCard(btn); // move immediately on hover
+  }
+
+  // ✅ immediate on hover
+  btn.addEventListener('pointerenter', runAway);
+  // ✅ if pointer is already on it / keeps hovering
+  btn.addEventListener('pointermove', () => {
+    if (btn.dataset.armed === "true") runAway();
+  });
+
+  // mobile
+  btn.addEventListener('touchstart', runAway, { passive: false });
+
+  // if somehow clicked
+  btn.addEventListener('click', runAway);
+
+  return btn;
+}
+
+
+    function resetButtonToNormal(btn){
+      btn.classList.remove('armed');
+      btn.style.removeProperty('--x');
+      btn.style.removeProperty('--y');
+      btn.style.transform = 'rotate(0deg)';
+      btn.dataset.armed = "false";
+    }
+
+    // Keep references updated (because we clone buttons when arming)
+    let no1Ref = no1;
+    let no2Ref = no2;
+
+    function armForActiveScreen(){
+      // reset both first (safe)
+      // (If button was cloned, we reset the latest ref)
+      if (no1Ref) resetButtonToNormal(no1Ref);
+      if (no2Ref) resetButtonToNormal(no2Ref);
+
+      // Arm only the "No" on the active screen, after a short delay
+      if (s1.classList.contains('active')){
+        no1Ref = armRunaway(document.getElementById('no1'));
+      } else if (s2.classList.contains('active')){
+        no2Ref = armRunaway(document.getElementById('no2'));
+      }
+    }
+
+    function resetNoButtons(){
+      // restore to normal flow look (fresh re-arm happens when screen shows)
+      const n1 = document.getElementById('no1');
+      const n2 = document.getElementById('no2');
+      if (n1) resetButtonToNormal(n1);
+      if (n2) resetButtonToNormal(n2);
+      no1Ref = n1;
+      no2Ref = n2;
+    }
+
+    // If they press "No" before it's armed, just move it to force Yes anyway 😈
+    document.addEventListener('click', (e) => {
+      const t = e.target;
+      if (t && (t.id === 'no1' || t.id === 'no2')){
+        e.preventDefault();
+        // If already armed it will move; if not, arm immediately and move once.
+        if (!t.classList.contains('armed')){
+          placeAbsoluteOverOriginal(t);
+          t.dataset.armed = "true";
+        }
+        randomPosInsideCard(t);
+      }
+    });
+
+    // Initial arm for screen 1 (after everything laid out)
+    window.addEventListener('load', () => {
+      // wait a tick to ensure layout is final
+      setTimeout(armForActiveScreen, 150);
+    });
+  </script>
+</body>
+</html>
